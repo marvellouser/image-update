@@ -1,0 +1,156 @@
+{
+  "id": "IMPL-003",
+  "title": "F-001 image-upload: drag/drop or pick single image with preview",
+  "description": "Implement the single-image upload entry point: a React client component supporting drag-and-drop and file-picker selection of one image, with an in-memory preview and basic validation (image MIME, single file). Exposes the selected File/object-URL upward so downstream tasks (analyze, canvas) can consume it. No persistence.",
+  "type": "feature",
+  "priority": "high",
+  "effort": "small",
+  "action": "Create",
+  "scope": "components",
+  "focus_paths": [
+    "components/ImageUpload.tsx",
+    "components/ImageUpload.test.tsx",
+    "app/page.tsx"
+  ],
+  "depends_on": [
+    "IMPL-001"
+  ],
+  "convergence": {
+    "criteria": [
+      "ImageUpload supports 2 input modes: [drag-and-drop onto a dropzone, click-to-pick via hidden <input type=file accept=image/*>]",
+      "Single-file enforcement: selecting/dropping multiple files keeps only the first; non-image files are rejected with a visible message",
+      "Preview shown: selected image rendered via object URL; emits onSelect(file, objectUrl) to parent",
+      "Component file exists: verify `test -f components/ImageUpload.tsx`",
+      "Tests pass: `pnpm test -- --run components/ImageUpload.test.tsx` exits 0 with >=2 tests (pick valid image emits onSelect; reject non-image)"
+    ],
+    "verification": "pnpm test -- --run components/ImageUpload.test.tsx",
+    "definition_of_done": "User can drop or pick one image and immediately see it previewed in the app."
+  },
+  "files": [
+    {
+      "path": "components/ImageUpload.tsx",
+      "action": "create",
+      "change": "'use client' dropzone + hidden file input; props {onSelect(file,url)}; validates image/* and single file; renders <img> preview; revokes prior object URL"
+    },
+    {
+      "path": "components/ImageUpload.test.tsx",
+      "action": "create",
+      "change": "RTL tests: pick valid PNG fires onSelect; non-image file shows error and does not fire onSelect"
+    },
+    {
+      "path": "app/page.tsx",
+      "action": "modify",
+      "change": "Mount ImageUpload, hold selected image in useState (lifted state for later canvas/analyze wiring)"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "Build ImageUpload client component",
+      "description": "Dropzone with drag handlers + hidden file input, single-image validation, preview.",
+      "modification_points": [
+        "'use client' directive",
+        "onDragOver/onDrop handlers; click triggers hidden input",
+        "accept image/* only; take files[0]; reject non-image with error state",
+        "createObjectURL for preview; revokeObjectURL on replace/unmount",
+        "call props.onSelect(file, url)"
+      ],
+      "logic_flow": [
+        "Local error + previewUrl state",
+        "Single source of truth for selected file lifted to parent via onSelect"
+      ],
+      "depends_on": [],
+      "output": "upload_component"
+    },
+    {
+      "step": 2,
+      "title": "Wire into home page",
+      "description": "Mount ImageUpload on app/page.tsx and store selection in page state for downstream tasks.",
+      "modification_points": [
+        "app/page.tsx becomes 'use client' editor shell",
+        "useState<{file,url}|null> holds current image"
+      ],
+      "logic_flow": [
+        "Page owns the project state object; later tasks add analysis + canvas around it"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "page_wiring"
+    },
+    {
+      "step": 3,
+      "title": "Test upload behaviors",
+      "description": "RTL tests for valid/invalid selection.",
+      "modification_points": [
+        "fireEvent.change with a File; assert onSelect called",
+        "drop a text/plain file; assert error visible and onSelect not called"
+      ],
+      "logic_flow": [
+        "Mock URL.createObjectURL in setup"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "tests"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_specific": "pnpm test -- --run components/ImageUpload.test.tsx"
+    },
+    "unit": [
+      "valid image -> onSelect fired",
+      "non-image -> rejected, no onSelect"
+    ],
+    "manual_checks": [
+      "Drag an image file onto the dropzone in pnpm dev and see preview"
+    ]
+  },
+  "meta": {
+    "agent": "@code-developer",
+    "module": "frontend",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-003",
+    "strategy": "fork",
+    "resume_from": "WFS-image-editor-IMPL-001"
+  },
+  "artifacts": [
+    {
+      "type": "feature_spec",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "feature_id": "F-001",
+      "priority": "highest",
+      "usage": "§8 F-001 image-upload requirements; §3 Non-Goals (single image only)"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "pending",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T17:56:08+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:04:59+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:06:02+08:00"
+    }
+  ]
+}

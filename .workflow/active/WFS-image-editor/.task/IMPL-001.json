@@ -1,0 +1,223 @@
+{
+  "id": "IMPL-001",
+  "title": "Scaffold Next.js App Router + TypeScript project with vitest",
+  "description": "Bootstrap the greenfield image-editor app: a pnpm-managed Next.js (App Router) + TypeScript project with vitest + @testing-library/react test setup, base layout, and the canonical directory structure (app/, components/, lib/, app/api/). This is the foundation all other tasks build on.",
+  "type": "infrastructure",
+  "priority": "critical",
+  "effort": "small",
+  "action": "Create",
+  "scope": ".",
+  "focus_paths": [
+    "package.json",
+    "tsconfig.json",
+    "next.config.ts",
+    "vitest.config.ts",
+    "app/",
+    "components/",
+    "lib/",
+    "app/api/"
+  ],
+  "depends_on": [],
+  "convergence": {
+    "criteria": [
+      "package.json declares pnpm, next, react, react-dom, typescript, vitest, @testing-library/react, jsdom, @vitejs/plugin-react",
+      "App Router structure exists: verify app/layout.tsx and app/page.tsx both present",
+      "5 base directories created: verify by `ls -d app components lib app/api 2>/dev/null | wc -l` >= 3 (app, components, lib all exist) plus app/api",
+      "Dev server compiles: `pnpm build` exits 0",
+      "Test runner wired: `pnpm test` runs vitest and the placeholder smoke test passes (exit 0)"
+    ],
+    "verification": "pnpm install && pnpm build && pnpm test -- --run",
+    "definition_of_done": "Empty-but-running Next.js TypeScript app boots, builds, and runs its test suite green."
+  },
+  "files": [
+    {
+      "path": "package.json",
+      "action": "create",
+      "change": "pnpm scripts (dev/build/start/test/test:watch); deps next/react/react-dom; devDeps typescript, @types/react, @types/node, vitest, @testing-library/react, @testing-library/jest-dom, jsdom, @vitejs/plugin-react"
+    },
+    {
+      "path": "tsconfig.json",
+      "action": "create",
+      "change": "Strict TS config for Next App Router with paths alias @/* -> ./*"
+    },
+    {
+      "path": "next.config.ts",
+      "action": "create",
+      "change": "Minimal Next config (App Router default)"
+    },
+    {
+      "path": "vitest.config.ts",
+      "action": "create",
+      "change": "vitest config: jsdom environment, @vitejs/plugin-react, setupFiles -> vitest.setup.ts, alias @/*"
+    },
+    {
+      "path": "vitest.setup.ts",
+      "action": "create",
+      "change": "import @testing-library/jest-dom"
+    },
+    {
+      "path": "app/layout.tsx",
+      "action": "create",
+      "change": "Root layout with html/body and app title"
+    },
+    {
+      "path": "app/page.tsx",
+      "action": "create",
+      "change": "Placeholder home page (editor mount point, replaced in later tasks)"
+    },
+    {
+      "path": "app/globals.css",
+      "action": "create",
+      "change": "Base global styles"
+    },
+    {
+      "path": "app/api/.gitkeep",
+      "action": "create",
+      "change": "Reserve app/api directory for route handlers"
+    },
+    {
+      "path": "components/.gitkeep",
+      "action": "create",
+      "change": "Reserve components directory"
+    },
+    {
+      "path": "lib/.gitkeep",
+      "action": "create",
+      "change": "Reserve lib directory"
+    },
+    {
+      "path": "app/page.test.tsx",
+      "action": "create",
+      "change": "Smoke test rendering home page via @testing-library/react"
+    },
+    {
+      "path": ".gitignore",
+      "action": "create",
+      "change": "node_modules, .next, coverage, *.log"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "Initialize package.json and toolchain",
+      "description": "Create package.json with pnpm scripts and Next.js + TypeScript + vitest dependencies, then tsconfig and next.config.",
+      "modification_points": [
+        "Create package.json: scripts {dev, build, start, test, test:watch}",
+        "deps: next, react, react-dom",
+        "devDeps: typescript, @types/react, @types/node, vitest, @vitejs/plugin-react, @testing-library/react, @testing-library/jest-dom, jsdom",
+        "Create tsconfig.json (strict, App Router, path alias @/*)",
+        "Create next.config.ts"
+      ],
+      "logic_flow": [
+        "Write package.json pinning Next 14/15 App Router compatible versions",
+        "Write tsconfig.json with bundler moduleResolution and @/* alias",
+        "Write next.config.ts minimal"
+      ],
+      "depends_on": [],
+      "output": "toolchain"
+    },
+    {
+      "step": 2,
+      "title": "Create directory structure and base layout",
+      "description": "Create app/, components/, lib/, app/api/ with base layout, page, and globals.",
+      "modification_points": [
+        "Create 4 dirs: app/, components/, lib/, app/api/ (use .gitkeep for empty ones)",
+        "Create app/layout.tsx + app/page.tsx + app/globals.css"
+      ],
+      "logic_flow": [
+        "Write app/layout.tsx (html>body)",
+        "Write placeholder app/page.tsx",
+        "Add .gitkeep to components/, lib/, app/api/"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "structure"
+    },
+    {
+      "step": 3,
+      "title": "Wire vitest and write smoke test",
+      "description": "Configure vitest with jsdom + react plugin and add a passing smoke test.",
+      "modification_points": [
+        "Create vitest.config.ts (jsdom, plugin-react, setupFiles, alias @/*)",
+        "Create vitest.setup.ts (jest-dom)",
+        "Create app/page.test.tsx asserting home renders"
+      ],
+      "logic_flow": [
+        "Configure vitest environment + setup",
+        "Render <Page/> and assert a stable element exists",
+        "Run pnpm test -- --run to confirm green"
+      ],
+      "depends_on": [
+        2
+      ],
+      "output": "test_harness"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_tests": "pnpm test -- --run",
+      "run_watch": "pnpm test:watch",
+      "build": "pnpm build"
+    },
+    "manual_checks": [
+      "pnpm dev starts on localhost:3000 and serves the placeholder page"
+    ],
+    "success_metrics": [
+      "pnpm build exit 0",
+      "pnpm test -- --run exit 0 with >=1 passing test"
+    ]
+  },
+  "rationale": {
+    "chosen_approach": "Manual scaffold of package.json + configs (rather than interactive create-next-app) so the agent can run non-interactively and pin the exact toolchain (vitest over jest) required by constraints.",
+    "decision_factors": [
+      "Non-interactive execution",
+      "vitest required (not Next default jest)",
+      "App Router + strict TS mandated"
+    ]
+  },
+  "meta": {
+    "agent": "@code-developer",
+    "module": "shared",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-001",
+    "strategy": "new"
+  },
+  "artifacts": [
+    {
+      "type": "topic_framework",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "priority": "highest",
+      "usage": "§6 Architecture & Tech Stack defines the required stack and directory layout"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "pending",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T17:30:36+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T17:36:45+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T17:37:43+08:00"
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+{
+  "id": "IMPL-006",
+  "title": "F-004 text-edit: edit a selected text block, cover old text, redraw new text",
+  "description": "Implement programmatic text editing. When a text block is selected on the Canvas, show an editing UI to change its content and fine-tune font size / color / position. The Canvas covers the old text by filling its bbox with an edge-sampled background color (lib/canvas.sampleEdgeColor) and redraws the new text using approx_font_px/color_hex/align (overridable by the user). All editing happens client-side on Canvas, no network (HARD constraint #3).",
+  "type": "feature",
+  "priority": "high",
+  "effort": "medium",
+  "action": "Create",
+  "scope": "components",
+  "focus_paths": [
+    "components/TextEditPanel.tsx",
+    "components/TextEditPanel.test.tsx",
+    "components/CanvasEditor.tsx",
+    "app/page.tsx"
+  ],
+  "depends_on": [
+    "IMPL-005"
+  ],
+  "convergence": {
+    "criteria": [
+      "When a text block is selected, TextEditPanel shows editable controls: [content textarea, font size number, color picker, x/y position nudge]",
+      "Cover step: editing fills the original bbox with sampleEdgeColor(ctx,bbox) before redrawing (verify cover precedes text draw in redraw order)",
+      "Redraw step: new content drawn with ctx.font from fontPx, fillStyle from colorHex, textAlign from align, at (possibly nudged) x/y",
+      "Edits are non-destructive overrides held in client state (Map<index, TextEdit>) and applied during CanvasEditor.redraw — editing all-client, zero fetch calls",
+      "Live update: changing any control re-renders the Canvas immediately",
+      "Tests pass: `pnpm test -- --run components/TextEditPanel.test.tsx` exits 0 with >=2 tests (changing content emits onChange with new value; defaults seeded from selected TextBlock)"
+    ],
+    "verification": "pnpm test -- --run components/TextEditPanel.test.tsx",
+    "definition_of_done": "User selects a detected text block, types new text and tweaks size/color/position, and the Canvas instantly shows the old text covered and the new text drawn."
+  },
+  "files": [
+    {
+      "path": "components/TextEditPanel.tsx",
+      "action": "create",
+      "change": "'use client' controls for the selected TextBlock: content textarea, fontPx input, color input, x/y nudge buttons; seeded from block defaults (content, approx_font_px, color_hex, bbox); emits onChange(TextEdit)"
+    },
+    {
+      "path": "components/CanvasEditor.tsx",
+      "action": "modify",
+      "change": "Accept edits: Map<number,TextEdit>; in redraw(), for each edited text: sampleEdgeColor fill over original bbox, then fillText with overridden font/color/align/position; order = base image -> covers+text -> highlight boxes"
+    },
+    {
+      "path": "components/TextEditPanel.test.tsx",
+      "action": "create",
+      "change": "RTL: defaults populated from a fixture TextBlock; typing new content fires onChange; changing fontPx/color fires onChange"
+    },
+    {
+      "path": "app/page.tsx",
+      "action": "modify",
+      "change": "Hold edits state (Map by text index); show TextEditPanel when a text block is selected; pass edits into CanvasEditor"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "Build TextEditPanel",
+      "description": "Form controls seeded from the selected TextBlock that emit a TextEdit override.",
+      "modification_points": [
+        "Inputs: content (textarea), fontPx (number), colorHex (color), x/y nudge",
+        "Initialize from block.content / approx_font_px / color_hex / bbox.x / bbox.y",
+        "onChange(edit) on every control change"
+      ],
+      "logic_flow": [
+        "Controlled inputs; panel is pure UI, state owned by page"
+      ],
+      "depends_on": [],
+      "output": "edit_panel"
+    },
+    {
+      "step": 2,
+      "title": "Extend CanvasEditor redraw for cover+redraw",
+      "description": "Apply text edits during the single redraw pipeline.",
+      "modification_points": [
+        "For each text index with an edit: fillStyle = sampleEdgeColor(ctx, originalBbox); fillRect over bbox (cover old text)",
+        "Set ctx.font = `${fontPx}px sans-serif`; ctx.fillStyle = colorHex; ctx.textAlign = align; fillText(content, x, y+baselineOffset)",
+        "Draw covers+text BEFORE highlight boxes so boxes stay visible on top"
+      ],
+      "logic_flow": [
+        "Edits are overrides layered over the base image; re-run redraw on edits change"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "canvas_text_edit"
+    },
+    {
+      "step": 3,
+      "title": "Wire edit state into page",
+      "description": "Maintain a Map of edits keyed by text index and feed CanvasEditor.",
+      "modification_points": [
+        "edits: Map<number,TextEdit> in page state",
+        "On TextEditPanel.onChange -> update map -> CanvasEditor redraw",
+        "Show panel only when selection.kind==='text'"
+      ],
+      "logic_flow": [
+        "No network during editing (HARD constraint #3)"
+      ],
+      "depends_on": [
+        1,
+        2
+      ],
+      "output": "page_wiring"
+    },
+    {
+      "step": 4,
+      "title": "Test panel behavior",
+      "description": "Assert defaults seeding and onChange emissions.",
+      "modification_points": [
+        "Render with fixture TextBlock -> assert input values",
+        "Type content -> assert onChange payload",
+        "Change fontPx/color -> assert onChange"
+      ],
+      "logic_flow": [
+        "Canvas drawing covered indirectly via CanvasEditor tests; panel tested in isolation"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "tests"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_specific": "pnpm test -- --run components/TextEditPanel.test.tsx"
+    },
+    "unit": [
+      "defaults seeded from TextBlock",
+      "content change emits onChange",
+      "fontPx/color change emits onChange"
+    ],
+    "manual_checks": [
+      "Select a title, change text + size + color, confirm old text covered and new text drawn live"
+    ]
+  },
+  "risks": [
+    {
+      "description": "Edge-sampled fill looks wrong over complex/gradient backgrounds",
+      "probability": "Medium",
+      "impact": "Medium",
+      "mitigation": "Documented MVP limitation (§7); allow manual color override of the cover fill",
+      "fallback": "Let user pick a solid cover color manually"
+    }
+  ],
+  "meta": {
+    "agent": "@code-developer",
+    "module": "frontend",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-006",
+    "strategy": "resume",
+    "resume_from": "WFS-image-editor-IMPL-005"
+  },
+  "artifacts": [
+    {
+      "type": "feature_spec",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "feature_id": "F-004",
+      "priority": "highest",
+      "usage": "§8 F-004 text-edit; §5 texts[] drive cover+redraw; §7 background restore limitation"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "in_progress",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T18:42:11+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:48:18+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:52:26+08:00"
+    }
+  ]
+}

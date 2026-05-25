@@ -1,0 +1,156 @@
+{
+  "id": "IMPL-002",
+  "title": "Define Analysis types and Canvas geometry/drawing utilities",
+  "description": "Create the shared TypeScript domain model matching the guidance §5 Analysis JSON Schema (Analysis, TextBlock, Region, Bbox) and pure utility functions for Canvas work (bbox hit-testing, edge color sampling, image draw-to-fit). These are consumed by the API parser, the overlay renderer, and the text editor, so they are foundational and independently unit-testable.",
+  "type": "feature",
+  "priority": "high",
+  "effort": "small",
+  "action": "Create",
+  "scope": "lib",
+  "focus_paths": [
+    "lib/types.ts",
+    "lib/canvas.ts",
+    "lib/canvas.test.ts"
+  ],
+  "depends_on": [
+    "IMPL-001"
+  ],
+  "convergence": {
+    "criteria": [
+      "4 exported types defined in lib/types.ts: [Bbox, TextBlock, Region, Analysis] — verify by `grep -E 'export (interface|type) (Bbox|TextBlock|Region|Analysis)' lib/types.ts | wc -l` == 4",
+      "Analysis type fields exactly match guidance §5: width, height, texts[], regions[], summary; TextBlock has content, bbox, approx_font_px, color_hex, align, description",
+      "3 pure utils exported in lib/canvas.ts: [pointInBbox, sampleEdgeColor, drawImageToFit] — verify by `grep -E 'export function (pointInBbox|sampleEdgeColor|drawImageToFit)' lib/canvas.ts | wc -l` == 3",
+      "Unit tests cover all 3 utils: `pnpm test -- --run lib/canvas.test.ts` exits 0 with >=3 tests passing"
+    ],
+    "verification": "pnpm test -- --run lib/canvas.test.ts",
+    "definition_of_done": "A typed Analysis model and tested Canvas helpers exist for every downstream feature to import."
+  },
+  "files": [
+    {
+      "path": "lib/types.ts",
+      "action": "create",
+      "change": "Bbox{x,y,w,h}; TextBlock{content,bbox,approx_font_px,color_hex,align:'left'|'center'|'right',description}; Region{bbox,description}; Analysis{width,height,texts:TextBlock[],regions:Region[],summary}; plus EditorTextEdit overlay/override type"
+    },
+    {
+      "path": "lib/canvas.ts",
+      "action": "create",
+      "change": "pointInBbox(p, bbox); sampleEdgeColor(ctx, bbox) -> hex via averaging perimeter pixels; drawImageToFit(ctx, img, bbox) -> aspect-preserving fit"
+    },
+    {
+      "path": "lib/canvas.test.ts",
+      "action": "create",
+      "change": "Unit tests: pointInBbox inside/outside/edge; sampleEdgeColor on a known-fill ImageData mock; drawImageToFit scale math"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "Define domain types matching Analysis JSON Schema",
+      "description": "Translate guidance §5 schema verbatim into TypeScript interfaces.",
+      "modification_points": [
+        "Define Bbox, TextBlock, Region, Analysis interfaces in lib/types.ts",
+        "align union 'left'|'center'|'right'",
+        "Add TextEdit override type {id, content, fontPx, colorHex, x, y} for client edits"
+      ],
+      "logic_flow": [
+        "Mirror §5 field names exactly so JSON.parse output is assignable to Analysis without remapping"
+      ],
+      "depends_on": [],
+      "output": "types"
+    },
+    {
+      "step": 2,
+      "title": "Implement pure Canvas utilities",
+      "description": "Write geometry + pixel helpers with no React/DOM-global dependencies beyond CanvasRenderingContext2D.",
+      "modification_points": [
+        "pointInBbox({x,y}, bbox): boolean",
+        "sampleEdgeColor(ctx, bbox): hex string by averaging perimeter pixels via getImageData",
+        "drawImageToFit(ctx, img, bbox): compute scale=min(w/iw,h/ih), center inside bbox, drawImage"
+      ],
+      "logic_flow": [
+        "Keep functions pure/deterministic for unit testability",
+        "Accept ctx so callers control the target canvas"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "canvas_utils"
+    },
+    {
+      "step": 3,
+      "title": "Unit test the utilities",
+      "description": "Cover hit-testing boundaries, edge sampling on a mocked uniform ImageData, and fit scaling math.",
+      "modification_points": [
+        "Mock getImageData to return uniform color and assert sampleEdgeColor result",
+        "Assert pointInBbox boundary behavior",
+        "Assert drawImageToFit computes expected dx/dy/dw/dh"
+      ],
+      "logic_flow": [
+        "Use vitest + a stub ctx object"
+      ],
+      "depends_on": [
+        2
+      ],
+      "output": "tests"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_specific": "pnpm test -- --run lib/canvas.test.ts"
+    },
+    "unit": [
+      "pointInBbox boundary cases",
+      "sampleEdgeColor on uniform fill",
+      "drawImageToFit scale/centering"
+    ],
+    "success_metrics": [
+      ">=3 passing tests",
+      "no React/DOM-global coupling in lib/canvas.ts"
+    ]
+  },
+  "meta": {
+    "agent": "@code-developer",
+    "module": "shared",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-002",
+    "strategy": "resume",
+    "resume_from": "WFS-image-editor-IMPL-001"
+  },
+  "artifacts": [
+    {
+      "type": "topic_framework",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "priority": "highest",
+      "usage": "§5 Analysis JSON Schema is the exact type definition; §7 covers edge-sample background fill"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "pending",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T17:38:25+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T17:54:04+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T17:55:02+08:00"
+    }
+  ]
+}

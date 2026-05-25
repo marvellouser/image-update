@@ -1,0 +1,29 @@
+{
+  "summary": "Build a local-only image editor web app: upload an image, analyze it via the local claude CLI (Route Handler + node:child_process), edit text / replace regions programmatically on an HTML Canvas, and export PNG. MVP loop first (scaffold + upload + analyze + overlay + text-edit + export), then region-replace and analysis panel.",
+  "approach": "Single-module Next.js (App Router) + TypeScript app, pnpm-managed, vitest + @testing-library/react for tests. Strictly dependency-ordered tasks: foundation (scaffold, shared types/canvas utils) -> MVP closed loop (F-001 upload, F-002 analyze API, F-003 overlay, F-004 text-edit, F-006 export) -> post-MVP enhancements (F-005 region-replace, F-007 analysis-panel). All AI access is funneled through the backend Route Handler that reproduces the empirically verified claude CLI invocation; all editing/export is client-side Canvas with no network.",
+  "task_ids": ["IMPL-001", "IMPL-002", "IMPL-003", "IMPL-004", "IMPL-005", "IMPL-006", "IMPL-007", "IMPL-008"],
+  "task_count": 8,
+  "complexity": "Medium",
+  "estimated_time": "~3-4 focused sessions (foundation 1, MVP loop 2, enhancements 1)",
+  "recommended_execution": "Sequential",
+  "shared_context": {
+    "tech_stack": ["Next.js (App Router)", "TypeScript", "React", "pnpm", "node:child_process", "HTML Canvas"],
+    "conventions": ["vitest", "@testing-library/react", "jsdom", "strict TypeScript", "path alias @/*"],
+    "hard_constraints": [
+      "All AI calls MUST go through the backend Route Handler invoking claude CLI; frontend MUST NOT call any AI service directly",
+      "Analysis results MUST conform to guidance §5 Analysis JSON Schema",
+      "Editing and export MUST be fully client-side Canvas with no network dependency",
+      "Temp image files MUST be written to os.tmpdir() and cleaned up after analysis",
+      "claude CLI contract (VERIFIED): claude -p <prompt-with-absolute-path+JSON-shape> --output-format json --allowedTools Read; parse stdout wrapper -> .result -> JSON.parse; ~60s timeout"
+    ]
+  },
+  "_metadata": {
+    "timestamp": "2026-05-25T00:00:00Z",
+    "source": "action-planning-agent",
+    "planning_mode": "agent-based",
+    "plan_type": "feature",
+    "schema_version": "2.0",
+    "session_id": "WFS-image-editor",
+    "module_mode": "single"
+  }
+}

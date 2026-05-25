@@ -1,0 +1,33 @@
+{
+  "metadata": {
+    "session_id": "WFS-image-editor",
+    "complexity": "Medium",
+    "generated_at": "2026-05-25T00:00:00Z",
+    "project_type": "greenfield"
+  },
+  "project_context": {
+    "tech_stack": ["Next.js (App Router)", "TypeScript", "React", "pnpm", "node:child_process", "HTML Canvas"],
+    "build_system": "pnpm + next",
+    "test_framework": "vitest (unit) + @testing-library/react",
+    "modules": []
+  },
+  "prioritized_context": {
+    "user_intent": {
+      "goal": "本地图片编辑 Web 应用：上传 → claude CLI 分析 → Canvas 编辑（改文案/替换区域）→ 导出",
+      "scope": "MVP 闭环 F-001/F-002/F-003/F-004/F-006，次要 F-005/F-007",
+      "key_constraints": [
+        "纯本地，无 API key，AI 走 claude CLI 订阅",
+        "pnpm + Next.js + TS 固定栈",
+        "Canvas 程序化编辑，不接生图模型"
+      ]
+    },
+    "priority_tiers": { "critical": [], "high": [], "medium": [] },
+    "dependency_order": [],
+    "sorting_rationale": "Greenfield empty project; no existing files to prioritize. Task sequencing driven by feature dependencies in guidance spec."
+  },
+  "dependencies": { "internal": [], "external": [] },
+  "conflict_detection": { "conflictRisk": "none", "conflicts": [] },
+  "brainstorm_artifacts": {
+    "guidance_path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md"
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "id": "IMPL-004",
+  "title": "F-002 claude-analyze-api: Route Handler spawns claude CLI and parses Analysis JSON",
+  "description": "Implement the backend analyze endpoint as a Next App Router Route Handler. It accepts the uploaded image, writes it to os.tmpdir() with an absolute path, spawns the local `claude` CLI via node:child_process (prompt references the absolute image path + the §5 JSON shape, flags `--output-format json --allowedTools Read`), reads stdout, takes `.result`, JSON.parses the inner string into an Analysis object, validates it against the schema, cleans up the temp file, and returns it. Enforces a ~60s timeout with graceful error fallback. ALL AI access goes through this handler (HARD constraint).",
+  "type": "feature",
+  "priority": "high",
+  "effort": "medium",
+  "action": "Create",
+  "scope": "app/api/analyze",
+  "focus_paths": [
+    "app/api/analyze/route.ts",
+    "lib/claude.ts",
+    "lib/claude.test.ts"
+  ],
+  "depends_on": [
+    "IMPL-002"
+  ],
+  "convergence": {
+    "criteria": [
+      "Route Handler exists at app/api/analyze/route.ts exporting POST — verify `grep -E 'export (async )?function POST' app/api/analyze/route.ts | wc -l` == 1",
+      "CLI invocation matches VERIFIED flags: spawned argv includes '-p', '--output-format','json','--allowedTools','Read' — verify by grep in lib/claude.ts",
+      "Temp-file lifecycle: image written to os.tmpdir() via absolute path and unlinked in a finally block — verify `grep -E 'tmpdir|unlink' lib/claude.ts | wc -l` >= 2",
+      "Output parsing: reads stdout -> takes .result -> JSON.parse inner string -> validates {width,height,texts,regions,summary} present",
+      "Timeout + fallback: child process killed after ~60000ms; handler returns a structured error (non-2xx with {error}) instead of hanging",
+      "Tests pass: `pnpm test -- --run lib/claude.test.ts` exits 0 with >=3 tests (happy parse of wrapper, malformed result rejected, timeout path) using a mocked child_process"
+    ],
+    "verification": "pnpm test -- --run lib/claude.test.ts",
+    "definition_of_done": "POSTing an image to /api/analyze returns a schema-valid Analysis object produced by the local claude CLI, with temp files cleaned and timeouts handled."
+  },
+  "files": [
+    {
+      "path": "lib/claude.ts",
+      "action": "create",
+      "change": "analyzeImage(buffer, ext): writes tmp file (os.tmpdir + crypto name + absolute path), builds prompt embedding absolute path + §5 JSON shape, spawns 'claude' with ['-p', prompt, '--output-format','json','--allowedTools','Read'], 60s timeout, on close reads stdout JSON wrapper -> .result -> JSON.parse -> validateAnalysis; finally unlink temp file"
+    },
+    {
+      "path": "app/api/analyze/route.ts",
+      "action": "create",
+      "change": "export const runtime='nodejs'; POST: parse multipart/form-data file, to Buffer, call analyzeImage, return NextResponse.json(analysis) on success or {error} with status 502/504 on CLI failure/timeout"
+    },
+    {
+      "path": "lib/claude.test.ts",
+      "action": "create",
+      "change": "vi.mock('node:child_process'): assert spawn argv flags; happy-path wrapper {type:'result',result:'<json>'} parses; malformed .result throws structured error; timeout kills child and rejects"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "Implement claude CLI wrapper (lib/claude.ts)",
+      "description": "Encapsulate temp-file write, CLI spawn, wrapper parsing, validation, and cleanup.",
+      "modification_points": [
+        "Write image buffer to path.join(os.tmpdir(), randomName+ext) — keep ABSOLUTE path",
+        "Build prompt string: instruct claude to Read the absolute image path and return ONLY JSON of shape {width,height,texts[{content,bbox{x,y,w,h},approx_font_px,color_hex,align,description}],regions[{bbox,description}],summary}",
+        "spawn('claude', ['-p', prompt, '--output-format','json','--allowedTools','Read'])",
+        "Collect stdout; on timeout (60s) child.kill and reject with TimeoutError",
+        "Parse stdout JSON -> wrapper.result (string) -> JSON.parse -> Analysis",
+        "validateAnalysis(): assert width/height numbers, texts[] & regions[] arrays, summary string",
+        "finally: fs.unlink temp file (swallow unlink errors)"
+      ],
+      "logic_flow": [
+        "Subscription auth -> no API key handling needed",
+        "Latency ~15s -> caller shows loading; 60s hard timeout guards hangs",
+        "Reference image only by absolute path so the Read tool can resolve it"
+      ],
+      "depends_on": [],
+      "output": "claude_wrapper"
+    },
+    {
+      "step": 2,
+      "title": "Expose Route Handler POST /api/analyze",
+      "description": "Node runtime handler that bridges multipart upload to analyzeImage.",
+      "modification_points": [
+        "export const runtime = 'nodejs'",
+        "Read formData().get('image') as File -> arrayBuffer -> Buffer; infer ext from type",
+        "try analyzeImage -> NextResponse.json(analysis, 200)",
+        "catch Timeout -> 504 {error:'analysis timed out'}; catch other -> 502 {error: message}"
+      ],
+      "logic_flow": [
+        "Frontend MUST NOT call claude directly — this is the only AI ingress (HARD constraint #1)"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "route_handler"
+    },
+    {
+      "step": 3,
+      "title": "Test parsing, validation, and timeout with mocked child_process",
+      "description": "Unit-test the wrapper deterministically without invoking the real CLI.",
+      "modification_points": [
+        "Mock spawn to emit a fake stdout wrapper and 'close'",
+        "Assert argv contains required flags",
+        "Happy path -> returns parsed Analysis",
+        "Malformed inner result -> throws validation error",
+        "No close before timeout -> rejects via timeout and child.kill called",
+        "Assert temp file unlinked in all paths"
+      ],
+      "logic_flow": [
+        "Use vi.useFakeTimers for the timeout case"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "tests"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_specific": "pnpm test -- --run lib/claude.test.ts"
+    },
+    "unit": [
+      "spawn argv flags correct",
+      "wrapper.result JSON.parse path",
+      "malformed result rejected",
+      "timeout kills child & rejects",
+      "temp file unlinked"
+    ],
+    "manual_checks": [
+      "With real claude CLI installed, POST a known text image and confirm Analysis JSON within ~15-20s"
+    ],
+    "success_metrics": [
+      ">=3 passing unit tests",
+      "no real CLI invoked in tests"
+    ]
+  },
+  "rationale": {
+    "chosen_approach": "Thin lib/claude.ts wrapper (pure, mockable) behind a Node-runtime Route Handler, exactly mirroring the empirically verified invocation (-p / --output-format json / --allowedTools Read; parse stdout.result then JSON.parse).",
+    "decision_factors": [
+      "VERIFIED CLI contract must be reproduced exactly",
+      "Node runtime required for child_process + os/fs",
+      "Testability via child_process mock"
+    ],
+    "tradeoffs": "~15s latency is inherent to the CLI; mitigated by loading UI (IMPL-005) and 60s timeout."
+  },
+  "risks": [
+    {
+      "description": "claude CLI not installed or not on PATH",
+      "probability": "Medium",
+      "impact": "High",
+      "mitigation": "Return structured 502 error with clear message; surface in UI",
+      "fallback": "Document install/auth prerequisite in README"
+    },
+    {
+      "description": "Inner .result is not valid JSON / shape drift",
+      "probability": "Medium",
+      "impact": "Medium",
+      "mitigation": "validateAnalysis with explicit field checks; reject with descriptive error",
+      "fallback": "Optionally enable --json-schema enforcement (guidance §4)"
+    }
+  ],
+  "meta": {
+    "agent": "@code-developer",
+    "module": "backend",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-004",
+    "strategy": "resume",
+    "resume_from": "WFS-image-editor-IMPL-002"
+  },
+  "artifacts": [
+    {
+      "type": "feature_spec",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "feature_id": "F-002",
+      "priority": "highest",
+      "usage": "§4 VERIFIED CLI invocation + stdout.result parsing; §5 Analysis JSON Schema; §7 timeout/error risks"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "pending",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T18:07:02+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:22:44+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:23:49+08:00"
+    }
+  ]
+}

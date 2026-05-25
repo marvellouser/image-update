@@ -1,0 +1,175 @@
+{
+  "id": "IMPL-007",
+  "title": "F-006 export: export Canvas to PNG download (completes MVP loop)",
+  "description": "Implement PNG export. Render a clean composite (base image + applied text edits, WITHOUT the selection highlight boxes) and download it via canvas.toBlob() + an object-URL anchor. This closes the MVP loop: upload -> analyze -> edit text -> export. Fully client-side, no network (HARD constraint #3).",
+  "type": "feature",
+  "priority": "high",
+  "effort": "small",
+  "action": "Create",
+  "scope": "components",
+  "focus_paths": [
+    "components/ExportButton.tsx",
+    "components/ExportButton.test.tsx",
+    "components/CanvasEditor.tsx",
+    "lib/exportCanvas.ts"
+  ],
+  "depends_on": [
+    "IMPL-006"
+  ],
+  "convergence": {
+    "criteria": [
+      "Export produces a PNG: uses canvas.toBlob(cb,'image/png') then triggers an <a download> click with an object URL",
+      "Export excludes overlay UI: the exported composite contains base image + text edits but NOT highlight/selection boxes — verify CanvasEditor exposes a redraw mode flag {includeOverlays:false} used by export",
+      "Object URL revoked after download to avoid leaks",
+      "Files exist: verify `test -f components/ExportButton.tsx && test -f lib/exportCanvas.ts`",
+      "Tests pass: `pnpm test -- --run components/ExportButton.test.tsx` exits 0 with >=1 test (clicking export calls toBlob and creates a download anchor) using a mocked canvas"
+    ],
+    "verification": "pnpm test -- --run components/ExportButton.test.tsx",
+    "definition_of_done": "User clicks Export and the browser downloads a PNG of the edited image with no highlight boxes — MVP loop complete."
+  },
+  "files": [
+    {
+      "path": "lib/exportCanvas.ts",
+      "action": "create",
+      "change": "exportCanvasToPng(canvas, filename): canvas.toBlob -> URL.createObjectURL -> create <a> download -> click -> revokeObjectURL"
+    },
+    {
+      "path": "components/CanvasEditor.tsx",
+      "action": "modify",
+      "change": "Add renderClean(): redraw with includeOverlays=false (base image + text edits only); expose via ref so export captures a box-free frame, then restores the interactive redraw"
+    },
+    {
+      "path": "components/ExportButton.tsx",
+      "action": "create",
+      "change": "'use client' button: on click -> canvasRef.renderClean() -> exportCanvasToPng(canvas,'edited.png') -> restore interactive redraw"
+    },
+    {
+      "path": "components/ExportButton.test.tsx",
+      "action": "create",
+      "change": "RTL + mocked canvas.toBlob/URL: click export -> assert toBlob called and anchor.click invoked"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "Implement exportCanvasToPng util",
+      "description": "Pure-ish helper turning a canvas into a downloaded PNG.",
+      "modification_points": [
+        "canvas.toBlob(cb,'image/png')",
+        "createObjectURL + temporary anchor with download attr + click",
+        "revokeObjectURL after click"
+      ],
+      "logic_flow": [
+        "No network; pure client export (HARD constraint #3)"
+      ],
+      "depends_on": [],
+      "output": "export_util"
+    },
+    {
+      "step": 2,
+      "title": "Add box-free clean render to CanvasEditor",
+      "description": "Allow drawing the composite without selection/highlight overlays for export.",
+      "modification_points": [
+        "redraw(includeOverlays:boolean)",
+        "renderClean() = redraw(false); then re-run interactive redraw(true) after export"
+      ],
+      "logic_flow": [
+        "Export must capture only base image + applied text edits"
+      ],
+      "depends_on": [],
+      "output": "clean_render"
+    },
+    {
+      "step": 3,
+      "title": "Wire ExportButton",
+      "description": "Compose clean render + export util behind a button.",
+      "modification_points": [
+        "renderClean() -> exportCanvasToPng -> restore interactive redraw",
+        "Place button in editor toolbar"
+      ],
+      "logic_flow": [
+        "Disable when no analysis/image loaded"
+      ],
+      "depends_on": [
+        1,
+        2
+      ],
+      "output": "export_button"
+    },
+    {
+      "step": 4,
+      "title": "Test export flow",
+      "description": "Mock canvas + URL APIs and assert export sequence.",
+      "modification_points": [
+        "Spy toBlob to invoke cb with a fake Blob",
+        "Assert createObjectURL + anchor.click + revokeObjectURL"
+      ],
+      "logic_flow": [
+        "jsdom canvas mocked in setup"
+      ],
+      "depends_on": [
+        3
+      ],
+      "output": "tests"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_specific": "pnpm test -- --run components/ExportButton.test.tsx"
+    },
+    "unit": [
+      "click export calls toBlob('image/png')",
+      "download anchor created and clicked",
+      "object URL revoked"
+    ],
+    "manual_checks": [
+      "Full loop: upload -> analyze -> edit text -> Export downloads a PNG without highlight boxes"
+    ]
+  },
+  "meta": {
+    "agent": "@code-developer",
+    "module": "frontend",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-007",
+    "strategy": "resume",
+    "resume_from": "WFS-image-editor-IMPL-006"
+  },
+  "artifacts": [
+    {
+      "type": "feature_spec",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "feature_id": "F-006",
+      "priority": "highest",
+      "usage": "§8 F-006 export; §6 export via canvas.toBlob(); §1 MVP success criteria (export PNG)"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "pending",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T18:53:26+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:59:46+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T19:00:16+08:00"
+    }
+  ]
+}

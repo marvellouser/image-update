@@ -1,0 +1,187 @@
+{
+  "id": "IMPL-008",
+  "title": "F-005 region-replace + F-007 analysis-panel (post-MVP enhancements)",
+  "description": "Add the two Medium-priority features after the MVP loop is verified. F-005 region-replace: select a replaceable region, upload a new image, and composite it scale-fit into the region's bbox (lib/canvas.drawImageToFit). F-007 analysis-panel: a sidebar listing the analysis summary plus all text blocks and regions, with two-way linked selection synchronized with the Canvas. Both are client-side only.",
+  "type": "enhancement",
+  "priority": "medium",
+  "effort": "medium",
+  "action": "Add",
+  "scope": "components",
+  "focus_paths": [
+    "components/RegionReplacePanel.tsx",
+    "components/AnalysisPanel.tsx",
+    "components/AnalysisPanel.test.tsx",
+    "components/CanvasEditor.tsx",
+    "app/page.tsx"
+  ],
+  "depends_on": [
+    "IMPL-007"
+  ],
+  "convergence": {
+    "criteria": [
+      "F-005: selecting a region shows RegionReplacePanel allowing a new image upload; the new image is composited into the region bbox via drawImageToFit (aspect-preserving) — verify drawImageToFit imported/used",
+      "F-005: region replacement stored as a client-side override (Map<index, regionImage>) applied in CanvasEditor.redraw before overlay boxes",
+      "F-007: AnalysisPanel renders summary text + a list of all text blocks (by content/description) and all regions (by description) — verify list item count == texts.length + regions.length for a fixture",
+      "F-007: two-way linked selection — clicking a panel item selects the matching Canvas box, and selecting on Canvas highlights the panel item (shared selection state in page)",
+      "Both features client-only: no fetch calls added (HARD constraint #3)",
+      "Tests pass: `pnpm test -- --run components/AnalysisPanel.test.tsx` exits 0 with >=2 tests (renders N+M items from fixture; clicking an item fires onSelect with correct kind/index)"
+    ],
+    "verification": "pnpm test -- --run components/AnalysisPanel.test.tsx",
+    "definition_of_done": "User can replace a region with a new scaled image and use a synchronized sidebar to browse/select detected text blocks and regions."
+  },
+  "files": [
+    {
+      "path": "components/RegionReplacePanel.tsx",
+      "action": "create",
+      "change": "'use client': shown when a region is selected; reuses ImageUpload to pick a replacement image; emits onReplace(index, image)"
+    },
+    {
+      "path": "components/AnalysisPanel.tsx",
+      "action": "create",
+      "change": "'use client' sidebar: renders analysis.summary, a Texts section (content/description) and a Regions section (description); clicking an item calls onSelect({kind,index}); highlights item matching current selection"
+    },
+    {
+      "path": "components/CanvasEditor.tsx",
+      "action": "modify",
+      "change": "Accept regionImages Map<number,HTMLImageElement>; in redraw(), for each replaced region call drawImageToFit(ctx, img, region.bbox) layered over base image, before overlay boxes; clean-export (IMPL-007) includes region composites"
+    },
+    {
+      "path": "components/AnalysisPanel.test.tsx",
+      "action": "create",
+      "change": "RTL: fixture analysis renders N+M items; click an item -> onSelect payload; selected item carries active styling"
+    },
+    {
+      "path": "app/page.tsx",
+      "action": "modify",
+      "change": "Add AnalysisPanel sidebar bound to shared selection state; show RegionReplacePanel when selection.kind==='region'; hold regionImages map and pass to CanvasEditor"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "F-005 region replacement",
+      "description": "Let the user composite a new image into a selected region, scale-fit.",
+      "modification_points": [
+        "RegionReplacePanel reuses ImageUpload to obtain a replacement image",
+        "Load into HTMLImageElement; store in regionImages Map<index,img>",
+        "CanvasEditor.redraw: drawImageToFit(ctx, img, region.bbox) layered over base, before highlight boxes"
+      ],
+      "logic_flow": [
+        "Aspect-preserving fit via lib/canvas.drawImageToFit",
+        "Client-only, no network"
+      ],
+      "depends_on": [],
+      "output": "region_replace"
+    },
+    {
+      "step": 2,
+      "title": "F-007 analysis panel with linked selection",
+      "description": "Sidebar listing summary + texts + regions, two-way synced with Canvas selection.",
+      "modification_points": [
+        "Render analysis.summary",
+        "List texts[] (content/description) and regions[] (description) as selectable items",
+        "Lift selection to shared page state so Canvas click and panel click both drive it; active item styled"
+      ],
+      "logic_flow": [
+        "Single selection source of truth in page; Canvas + Panel are both views/controllers of it"
+      ],
+      "depends_on": [],
+      "output": "analysis_panel"
+    },
+    {
+      "step": 3,
+      "title": "Wire panels and shared selection into page",
+      "description": "Compose sidebar + conditional region panel + region image state.",
+      "modification_points": [
+        "Shared selection state already exists (IMPL-005); bind AnalysisPanel to it",
+        "Show RegionReplacePanel only for region selection",
+        "Pass regionImages to CanvasEditor"
+      ],
+      "logic_flow": [
+        "Reuse existing selection/edit infrastructure; additive only"
+      ],
+      "depends_on": [
+        1,
+        2
+      ],
+      "output": "page_wiring"
+    },
+    {
+      "step": 4,
+      "title": "Test analysis panel",
+      "description": "Assert listing and linked selection.",
+      "modification_points": [
+        "Fixture -> assert item count N+M",
+        "Click item -> assert onSelect kind/index",
+        "Selected prop -> active styling present"
+      ],
+      "logic_flow": [
+        "Region composite covered via CanvasEditor drawImageToFit usage; panel tested in isolation"
+      ],
+      "depends_on": [
+        2
+      ],
+      "output": "tests"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_specific": "pnpm test -- --run components/AnalysisPanel.test.tsx"
+    },
+    "unit": [
+      "panel renders N+M items from fixture",
+      "click item emits onSelect",
+      "active selection styled"
+    ],
+    "manual_checks": [
+      "Select a region, upload a replacement image, see it scaled into the region",
+      "Click a sidebar text item and watch the Canvas box highlight, and vice versa"
+    ]
+  },
+  "meta": {
+    "agent": "@code-developer",
+    "module": "frontend",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-008",
+    "strategy": "resume",
+    "resume_from": "WFS-image-editor-IMPL-007"
+  },
+  "artifacts": [
+    {
+      "type": "feature_spec",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "feature_id": "F-005",
+      "priority": "medium",
+      "usage": "§8 F-005 region-replace (drawImageToFit) + F-007 analysis-panel (linked selection); §5 regions[]"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "in_progress",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T19:01:14+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T19:57:14+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T19:58:08+08:00"
+    }
+  ]
+}

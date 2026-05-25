@@ -1,0 +1,204 @@
+{
+  "id": "IMPL-005",
+  "title": "F-003 analysis-overlay: Canvas renders image + selectable highlight boxes",
+  "description": "Build the central Canvas editor component. It draws the uploaded image as the base layer at the analysis-reported dimensions, triggers /api/analyze (with loading + error/cancel states), then overlays clickable highlight rectangles for every detected text block and region. Clicking a box selects it and emits the selection upward. This is the visual core that text-edit, region-replace, and the panel hook into.",
+  "type": "feature",
+  "priority": "high",
+  "effort": "medium",
+  "action": "Create",
+  "scope": "components",
+  "focus_paths": [
+    "components/CanvasEditor.tsx",
+    "components/CanvasEditor.test.tsx",
+    "lib/useAnalyze.ts",
+    "app/page.tsx"
+  ],
+  "depends_on": [
+    "IMPL-002",
+    "IMPL-003",
+    "IMPL-004"
+  ],
+  "convergence": {
+    "criteria": [
+      "Canvas draws base image sized to analysis {width,height}; image is the bottom layer",
+      "Overlay draws N+M highlight boxes for analysis.texts (N) + analysis.regions (M); text boxes and region boxes visually distinguished (e.g. different stroke colors)",
+      "Click selection: clicking inside a box uses pointInBbox (from lib/canvas) to set selectedId and emit onSelect({kind:'text'|'region', index}); clicking empty area clears selection",
+      "Async states: 3 states handled — [loading spinner during analyze (~15s), error message on API failure with retry, cancel aborts the request]",
+      "useAnalyze hook posts FormData to /api/analyze and returns {analysis, loading, error, run, cancel}",
+      "Tests pass: `pnpm test -- --run components/CanvasEditor.test.tsx` exits 0 with >=2 tests (renders boxes from mocked analysis; click maps to correct selection index)"
+    ],
+    "verification": "pnpm test -- --run components/CanvasEditor.test.tsx",
+    "definition_of_done": "After uploading an image the user sees it with clickable highlight boxes over every detected text block and region, and can select one."
+  },
+  "files": [
+    {
+      "path": "lib/useAnalyze.ts",
+      "action": "create",
+      "change": "'use client' hook: run(file) posts multipart to /api/analyze with AbortController; exposes {analysis, loading, error, run, cancel}; cancel() aborts"
+    },
+    {
+      "path": "components/CanvasEditor.tsx",
+      "action": "create",
+      "change": "'use client' canvas component: props {imageUrl,file,analysis,selected,onSelect,overlays?}; loads HTMLImageElement; redraw() clears, draws base image, then strokes text/region boxes (and any edit overlays); onClick -> map canvas coords (account for devicePixelRatio/scale) -> pointInBbox -> onSelect; expose canvas ref upward (forwardRef) for export"
+    },
+    {
+      "path": "components/CanvasEditor.test.tsx",
+      "action": "create",
+      "change": "RTL + mock canvas getContext: given a fixed analysis, assert strokeRect called (N+M) times; simulate click at a known bbox center and assert onSelect index"
+    },
+    {
+      "path": "app/page.tsx",
+      "action": "modify",
+      "change": "On image select call useAnalyze.run(file); render CanvasEditor with analysis + selection state; show loading/error/cancel UI"
+    }
+  ],
+  "implementation": [
+    {
+      "step": 1,
+      "title": "Implement useAnalyze hook",
+      "description": "Client hook to call the analyze API with abortable loading/error state.",
+      "modification_points": [
+        "FormData.append('image', file); fetch('/api/analyze',{method:'POST', signal})",
+        "loading true during request; parse JSON into Analysis; capture error message",
+        "cancel(): abortController.abort()"
+      ],
+      "logic_flow": [
+        "Frontend talks only to /api/analyze, never claude directly (HARD constraint)"
+      ],
+      "depends_on": [],
+      "output": "analyze_hook"
+    },
+    {
+      "step": 2,
+      "title": "Build CanvasEditor render + selection",
+      "description": "Draw base image then overlay boxes; hit-test clicks to select.",
+      "modification_points": [
+        "Load imageUrl into HTMLImageElement; on load set canvas size to analysis.width/height",
+        "redraw(): drawImage base, then for each text strokeRect (color A) and each region strokeRect (color B); highlight selected box (thicker stroke)",
+        "onClick: convert clientX/Y to canvas coords using boundingRect scale; iterate boxes, pointInBbox -> onSelect; empty -> clear",
+        "forwardRef exposes the underlying <canvas> for IMPL-007 export"
+      ],
+      "logic_flow": [
+        "Single redraw() invoked on analysis/selection/overlay change",
+        "Reuse lib/canvas pointInBbox"
+      ],
+      "depends_on": [
+        1
+      ],
+      "output": "canvas_editor"
+    },
+    {
+      "step": 3,
+      "title": "Wire async states into page",
+      "description": "Trigger analyze on upload and render loading/error/cancel + the canvas.",
+      "modification_points": [
+        "On onSelect(file,url) -> useAnalyze.run(file)",
+        "Render spinner while loading, error+retry on failure, cancel button"
+      ],
+      "logic_flow": [
+        "Page composes ImageUpload + CanvasEditor + analyze states"
+      ],
+      "depends_on": [
+        1,
+        2
+      ],
+      "output": "page_wiring"
+    },
+    {
+      "step": 4,
+      "title": "Test rendering and click selection",
+      "description": "Mock canvas context and assert box drawing + click hit-testing.",
+      "modification_points": [
+        "Stub getContext returning a spy ctx",
+        "Assert strokeRect call count == texts.length + regions.length",
+        "Dispatch click at bbox center -> assert onSelect payload"
+      ],
+      "logic_flow": [
+        "Provide a fixed analysis fixture matching §5"
+      ],
+      "depends_on": [
+        2
+      ],
+      "output": "tests"
+    }
+  ],
+  "test": {
+    "commands": {
+      "run_specific": "pnpm test -- --run components/CanvasEditor.test.tsx"
+    },
+    "unit": [
+      "draws N+M boxes for fixture analysis",
+      "click inside a bbox selects correct index",
+      "click empty clears selection"
+    ],
+    "manual_checks": [
+      "Upload an image -> see ~15s loading -> boxes appear -> clicking highlights a box"
+    ],
+    "reusable_tools": [
+      "analysis fixture object matching guidance §5"
+    ]
+  },
+  "risks": [
+    {
+      "description": "Coordinate mismatch between displayed canvas size and analysis pixel space breaks hit-testing",
+      "probability": "Medium",
+      "impact": "Medium",
+      "mitigation": "Keep canvas intrinsic size == analysis width/height; scale clicks by boundingRect ratio",
+      "fallback": "Render at 1:1 and allow CSS scroll instead of CSS scaling"
+    }
+  ],
+  "meta": {
+    "agent": "@code-developer",
+    "module": "frontend",
+    "execution_config": {
+      "method": "agent",
+      "enable_resume": false
+    }
+  },
+  "cli_execution": {
+    "id": "WFS-image-editor-IMPL-005",
+    "strategy": "merge_fork",
+    "merge_from": [
+      "WFS-image-editor-IMPL-003",
+      "WFS-image-editor-IMPL-004"
+    ]
+  },
+  "artifacts": [
+    {
+      "type": "feature_spec",
+      "source": "brainstorm_framework",
+      "path": ".workflow/active/WFS-image-editor/.brainstorming/guidance-specification.md",
+      "feature_id": "F-003",
+      "priority": "highest",
+      "usage": "§8 F-003 analysis-overlay; §6 canvas-as-base-layer architecture; §7 ~15s latency loading UI"
+    }
+  ],
+  "context_package_path": ".workflow/active/WFS-image-editor/.process/context-package.json",
+  "source": {
+    "tool": "workflow-plan",
+    "session_id": "WFS-image-editor"
+  },
+  "status": "completed",
+  "status_history": [
+    {
+      "from": "pending",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T18:24:59+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "in_progress",
+      "changed_at": "2026-05-25T18:26:49+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:40:03+08:00"
+    },
+    {
+      "from": "in_progress",
+      "to": "completed",
+      "changed_at": "2026-05-25T18:41:13+08:00"
+    }
+  ]
+}
